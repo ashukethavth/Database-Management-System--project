@@ -1,0 +1,144 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <mysql/mysql.h>
+
+MYSQL *conn;
+MYSQL_RES *res;
+MYSQL_ROW row;
+
+// Connect to MySQL
+void connectDB() {
+    conn = mysql_init(NULL);
+    if (!mysql_real_connect(conn, "localhost", "root", "yourpassword",
+                            "courseDB", 0, NULL, 0)) {
+        fprintf(stderr, "Connection failed: %s\n", mysql_error(conn));
+        exit(1);
+    }
+    printf("Connected to database successfully!\n");
+}
+
+// Add registration
+void registerCourse(int id, const char* studentName, const char* courseName) {
+    char query[512];
+
+    sprintf(query,
+            "INSERT INTO registrations VALUES(%d, '%s', '%s')",
+            id, studentName, courseName);
+
+    if (mysql_query(conn, query) == 0)
+        printf("Registration successful for %s in %s\n", studentName, courseName);
+    else
+        printf("Error: %s\n", mysql_error(conn));
+}
+
+// Search registration
+void searchRegistration(int id) {
+    char query[256];
+
+    sprintf(query, "SELECT * FROM registrations WHERE id=%d", id);
+    mysql_query(conn, query);
+
+    res = mysql_store_result(conn);
+
+    if ((row = mysql_fetch_row(res))) {
+        printf("\nRegistration Found:\n");
+        printf("ID: %s\n", row[0]);
+        printf("Student Name: %s\n", row[1]);
+        printf("Course Name: %s\n", row[2]);
+    } else {
+        printf("No registration found with ID: %d\n", id);
+    }
+
+    mysql_free_result(res);
+}
+
+// Cancel registration
+void cancelRegistration(int id) {
+    char query[256];
+
+    sprintf(query, "DELETE FROM registrations WHERE id=%d", id);
+
+    if (mysql_query(conn, query) == 0 && mysql_affected_rows(conn) > 0)
+        printf("Registration with ID %d canceled.\n", id);
+    else
+        printf("No registration found with ID: %d\n", id);
+}
+
+// Display all registrations
+void displayAll() {
+    mysql_query(conn, "SELECT * FROM registrations");
+    res = mysql_store_result(conn);
+
+    printf("\nAll Registrations:\n");
+
+    while ((row = mysql_fetch_row(res))) {
+        printf("ID: %s, Student: %s, Course: %s\n",
+               row[0], row[1], row[2]);
+    }
+    mysql_free_result(res);
+}
+
+int main() {
+    connectDB();
+
+    int id, choice;
+    char student[100], course[100];
+
+    while (1) {
+        printf("\n--- Course Registration Menu ---\n");
+        printf("1. Register Course\n");
+        printf("2. Search Registration\n");
+        printf("3. Cancel Registration\n");
+        printf("4. Display All\n");
+        printf("5. Exit\n");
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+        getchar(); // remove newline
+
+        switch (choice) {
+
+            case 1:
+                printf("Enter ID: ");
+                scanf("%d", &id);
+                getchar();
+
+                printf("Enter Student Name: ");
+                fgets(student, 100, stdin);
+                student[strcspn(student, "\n")] = '\0';
+
+                printf("Enter Course Name: ");
+                fgets(course, 100, stdin);
+                course[strcspn(course, "\n")] = '\0';
+
+                registerCourse(id, student, course);
+                break;
+
+            case 2:
+                printf("Enter ID to search: ");
+                scanf("%d", &id);
+                searchRegistration(id);
+                break;
+
+            case 3:
+                printf("Enter ID to cancel: ");
+                scanf("%d", &id);
+                cancelRegistration(id);
+                break;
+
+            case 4:
+                displayAll();
+                break;
+
+            case 5:
+                mysql_close(conn);
+                printf("Exiting...\n");
+                exit(0);
+
+            default:
+                printf("Invalid choice! Try again.\n");
+        }
+    }
+
+    return 0;
+}
